@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DIP Studio — Image Processing Application</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%234f8cff%22/%3E%3Crect x=%224%22 y=%224%22 width=%224%22 height=%228%22 fill=%22white%22/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================================================== menu bar -->
+  <header class="menubar">
+    <div class="logo"><span class="logo-mark">◧</span> DIP Studio</div>
+    <nav id="menus" class="menus">
+      <div class="menu" data-menu="file">
+        <button class="menu-title">File</button>
+        <div class="menu-list">
+          <button data-action="open">Open image… <kbd>Ctrl+O</kbd></button>
+          <div class="submenu">
+            <button class="submenu-title">Open sample ▸</button>
+            <div class="menu-list sub" id="sampleMenu"></div>
+          </div>
+          <hr>
+          <button data-action="save-png">Save as PNG… <kbd>Ctrl+S</kbd></button>
+          <button data-action="save-jpg">Save as JPG…</button>
+          <hr>
+          <button data-action="revert">Revert to original</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="edit">
+        <button class="menu-title">Edit</button>
+        <div class="menu-list">
+          <button data-action="undo">Undo <kbd>Ctrl+Z</kbd></button>
+          <button data-action="redo">Redo <kbd>Ctrl+Y</kbd></button>
+          <hr>
+          <button data-action="apply">Apply current tool <kbd>Enter</kbd></button>
+        </div>
+      </div>
+      <div class="menu" data-menu="view">
+        <button class="menu-title">View</button>
+        <div class="menu-list">
+          <button data-action="view-result">Result only</button>
+          <button data-action="view-original">Original only</button>
+          <button data-action="view-side">Side by side</button>
+          <button data-action="view-split">Split slider</button>
+          <hr>
+          <button data-action="zoom-fit">Fit to window <kbd>0</kbd></button>
+          <button data-action="zoom-100">Actual size 100% <kbd>1</kbd></button>
+          <button data-action="zoom-in">Zoom in <kbd>+</kbd></button>
+          <button data-action="zoom-out">Zoom out <kbd>−</kbd></button>
+        </div>
+      </div>
+      <!-- algorithm category menus are added here by app.js -->
+      <span id="categoryMenus" class="category-menus"></span>
+      <div class="menu" data-menu="help">
+        <button class="menu-title">Help</button>
+        <div class="menu-list">
+          <button data-action="shortcuts">Keyboard shortcuts</button>
+          <button data-action="about">About / the 5 extra algorithms</button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ===================================================== main area -->
+  <main class="workspace">
+
+    <!-- left: algorithm browser -->
+    <aside class="panel left">
+      <div class="panel-head">Algorithms</div>
+      <div class="search"><input id="search" type="search" placeholder="Search algorithms…"></div>
+      <div class="legend"><span class="star">★</span> = additional algorithm (not from the module)</div>
+      <div id="tree" class="tree"></div>
+    </aside>
+
+    <!-- centre: image viewport -->
+    <section class="center">
+      <div class="viewbar">
+        <div class="seg" id="viewModes">
+          <button data-view="result" class="on">Result</button>
+          <button data-view="original">Original</button>
+          <button data-view="side">Side by side</button>
+          <button data-view="split">Split</button>
+        </div>
+        <span id="previewBadge" class="preview-badge hidden">PREVIEW — not applied yet</span>
+        <div class="spacer"></div>
+        <div class="zoom">
+          <button data-action="zoom-out" title="Zoom out">−</button>
+          <span id="zoomLabel">100%</span>
+          <button data-action="zoom-in" title="Zoom in">+</button>
+          <button data-action="zoom-fit" title="Fit to window">Fit</button>
+          <button data-action="zoom-100" title="Actual size">1:1</button>
+        </div>
+      </div>
+
+      <div id="viewport" class="viewport">
+        <div id="welcome" class="welcome">
+          <div class="welcome-box">
+            <div class="welcome-icon">◧</div>
+            <h1>DIP Studio</h1>
+            <p>Open an image to start, or drop a file here.</p>
+            <button class="primary" data-action="open">Open image…</button>
+            <div class="welcome-samples-title">or try a sample:</div>
+            <div id="welcomeSamples" class="welcome-samples"></div>
+          </div>
+        </div>
+
+        <div id="stage" class="stage hidden">
+          <div id="single" class="single">
+            <div class="img-wrap"><img id="imgMain" alt="image" draggable="false"></div>
+          </div>
+          <div id="side" class="side hidden">
+            <figure><figcaption>Original</figcaption><div class="img-wrap"><img id="imgSideA" alt="original" draggable="false"></div></figure>
+            <figure><figcaption id="sideBCaption">Result</figcaption><div class="img-wrap"><img id="imgSideB" alt="result" draggable="false"></div></figure>
+          </div>
+          <div id="split" class="split hidden">
+            <div class="img-wrap split-wrap" id="splitWrap">
+              <img id="imgSplitB" alt="result" draggable="false">
+              <img id="imgSplitA" class="split-top" alt="original" draggable="false">
+              <div id="splitLine" class="split-line"><span>◀ Original | Result ▶</span></div>
+            </div>
+          </div>
+        </div>
+        <div id="busy" class="busy hidden"><div class="spinner"></div><div id="busyText">Processing…</div></div>
+      </div>
+    </section>
+
+    <!-- right: properties, histogram, history -->
+    <aside class="panel right">
+      <section class="block">
+        <div class="panel-head">Properties</div>
+        <div id="props" class="props">
+          <p class="muted">Choose an algorithm from the menu or the list on the left.</p>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="panel-head">Histogram
+          <label class="tiny"><input type="checkbox" id="histCompare" checked> show original</label>
+        </div>
+        <canvas id="hist" width="280" height="120"></canvas>
+        <div id="histInfo" class="hist-info"></div>
+      </section>
+
+      <section class="block grow">
+        <div class="panel-head">History
+          <span class="head-buttons">
+            <button data-action="undo" title="Undo (Ctrl+Z)">↶</button>
+            <button data-action="redo" title="Redo (Ctrl+Y)">↷</button>
+          </span>
+        </div>
+        <ol id="history" class="history"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <!-- ===================================================== status bar -->
+  <footer class="statusbar">
+    <span id="statusMsg">Ready</span>
+    <span class="spacer"></span>
+    <span id="statusPsnr"></span>
+    <span id="statusSize"></span>
+    <span id="statusZoom"></span>
+  </footer>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+<input type="file" id="refInput" accept="image/*" hidden>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><span id="modalTitle"></span><button id="modalClose">✕</button></div>
+    <div id="modalBody" class="modal-body"></div>
+  </div>
+</div>
+<div id="toasts" class="toasts"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
